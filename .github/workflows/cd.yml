@@ -1,0 +1,151 @@
+name: blueprintpharm-cd
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deploy to environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options: [staging, production]
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/blueprintpharm-wp
+
+jobs:
+  # ─── Deploy to Staging ────────────────────────────────────────────────────
+  deploy-staging:
+    name: Deploy → Staging
+    runs-on: ubuntu-latest
+    environment: staging
+    if: github.ref == 'refs/heads/main' || github.event.inputs.environment == 'staging'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Deploy to staging server via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.STAGING_HOST }}
+          username: ${{ secrets.STAGING_USER }}
+          key: ${{ secrets.STAGING_SSH_KEY }}
+          script: |
+            cd /opt/blueprintpharm
+            git pull origin main
+            
+            # Write .env from GitHub secrets
+            cat > .env <<EOF
+            MYSQL_ROOT_PASSWORD=${{ secrets.MYSQL_ROOT_PASSWORD }}
+            MYSQL_DATABASE=pharm_wp
+            MYSQL_USER=pharm_user
+            MYSQL_PASSWORD=${{ secrets.MYSQL_PASSWORD }}
+            WORDPRESS_AUTH_KEY=${{ secrets.WP_AUTH_KEY }}
+            WORDPRESS_SECURE_AUTH_KEY=${{ secrets.WP_SECURE_AUTH_KEY }}
+            WORDPRESS_LOGGED_IN_KEY=${{ secrets.WP_LOGGED_IN_KEY }}
+            WORDPRESS_NONCE_KEY=${{ secrets.WP_NONCE_KEY }}
+            WORDPRESS_DEBUG=false
+            WP_SITE_URL=https://staging.yourdomain.sk
+            EOF
+            
+            docker compose pull
+            docker compose up -d --build --remove-orphans
+            
+            # Run DB migrations if any
+            docker exec pharm_wordpress wp core update-db --allow-root || true
+            docker exec pharm_wordpress wp cache flush --allow-root || true
+            
+            echo "✅ Staging deployment complete"
+
+      - name: Notify Slack (staging)
+        if: always()
+        uses: 8398a7/action-slack@v3
+        with:
+          status: ${{ job.status }}
+          text: 'BlueprintPharm deployed to *staging* — ${{ github.sha }}'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+  # ─── Deploy to Production ─────────────────────────────────────────────────
+  deploy-production:
+    name: Deploy → Production
+    runs-on: ubuntu-latest
+    environment: production
+    needs: [deploy-staging]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.environment == 'production'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to production server via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.PROD_HOST }}
+          username: ${{ secrets.PROD_USER }}
+          key: ${{ secrets.PROD_SSH_KEY }}
+          script: |
+            cd /opt/blueprintpharm
+            
+            # Backup DB before deploy
+            docker exec pharm_db mysqldump \
+              -u root -p$MYSQL_ROOT_PASSWORD pharm_wp \
+              > /backups/pharm_wp_$(date +%Y%m%d_%H%M%S).sql
+            
+            git pull origin main
+            
+            cat > .env <<EOF
+            MYSQL_ROOT_PASSWORD=${{ secrets.MYSQL_ROOT_PASSWORD }}
+            MYSQL_DATABASE=pharm_wp
+            MYSQL_USER=pharm_user
+            MYSQL_PASSWORD=${{ secrets.MYSQL_PASSWORD }}
+            WORDPRESS_AUTH_KEY=${{ secrets.WP_AUTH_KEY }}
+            WORDPRESS_SECURE_AUTH_KEY=${{ secrets.WP_SECURE_AUTH_KEY }}
+            WORDPRESS_LOGGED_IN_KEY=${{ secrets.WP_LOGGED_IN_KEY }}
+            WORDPRESS_NONCE_KEY=${{ secrets.WP_NONCE_KEY }}
+            WORDPRESS_DEBUG=false
+            WP_SITE_URL=https://yourdomain.sk
+            EOF
+            
+            docker compose pull
+            docker compose up -d --build --remove-orphans
+            
+            docker exec pharm_wordpress wp core update-db --allow-root || true
+            docker exec pharm_wordpress wp cache flush --allow-root || true
+            docker exec pharm_wordpress wp redis enable --allow-root || true
+            
+            echo "✅ Production deployment complete"
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref_name }}
+          release_name: BlueprintPharm ${{ github.ref_name }}
+          body: |
+            ## Changes in ${{ github.ref_name }}
+            
+            See [CHANGELOG.md](CHANGELOG.md) for details.
+          draft: false
+          prerelease: false
+
+      - name: Notify Slack (production)
+        if: always()
+        uses: 8398a7/action-slack@v3
+        with:
+          status: ${{ job.status }}
+          text: 'BlueprintPharm ${{ github.ref_name }} deployed to *PRODUCTION* 🚀'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

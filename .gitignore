@@ -1,0 +1,31 @@
+# ── WordPress core ────────────────────────────────────────────────────────
+wp-config.php
+
+# ── Uploads / media ───────────────────────────────────────────────────────
+wp-content/uploads/
+
+# ── Cache dirs ────────────────────────────────────────────────────────────
+wp-content/cache/
+wp-content/wpo-cache/
+wp-content/litespeed/
+
+# ── Secrets ───────────────────────────────────────────────────────────────
+.env
+*.pem
+*.key
+
+# ── Docker volumes (local bind-mounts) ───────────────────────────────────
+db_data/
+redis_data/
+
+# ── OS & editor garbage ───────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# ── Node (if any tooling) ─────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
