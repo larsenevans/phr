@@ -9,6 +9,10 @@
 
 defined('ABSPATH') || exit;
 
+/** @noinspection PhpUndefinedFunctionInspection */
+/** @noinspection PhpUndefinedClassInspection */
+/** @noinspection PhpUndefinedNamespaceInspection */
+
 // ── 1. Redis Object Cache configuration ────────────────────────────────────
 if (!defined('WP_REDIS_HOST'))   define('WP_REDIS_HOST',   getenv('REDIS_HOST')     ?: 'redis');
 if (!defined('WP_REDIS_PORT'))   define('WP_REDIS_PORT',   (int)(getenv('REDIS_PORT') ?: 6379));

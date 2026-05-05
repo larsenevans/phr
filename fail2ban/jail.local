@@ -1,0 +1,22 @@
+[DEFAULT]
+bantime  = 3600
+findtime  = 600
+maxretry = 5
+
+[sshd]
+enabled = true
+port    = ssh
+logpath = %(sshd_log)s
+backend = %(sshd_backend)s
+
+[wordpress-auth]
+enabled = true
+port = http,https
+filter = wordpress-auth
+logpath = /var/log/auth.log
+# Note: For Docker setups, if Nginx logs to Docker stdout, 
+# you might need to map Nginx access logs to a file on the host
+# e.g., /opt/blueprintpharm/logs/nginx/access.log
+# logpath = /opt/blueprintpharm/logs/nginx/access.log
+maxretry = 3
+bantime = 86400

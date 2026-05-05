@@ -10,6 +10,9 @@
  * Text Domain: fitsupplements-child
  */
 
+/** @noinspection PhpUndefinedFunctionInspection */
+/** @noinspection PhpUndefinedClassInspection */
+
 defined('ABSPATH') || exit;
 
 // ── Enqueue parent + child styles ─────────────────────────────────────────

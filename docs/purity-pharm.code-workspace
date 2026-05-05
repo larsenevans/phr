@@ -8,5 +8,12 @@
 		"recommendations": [
 			"github.vscode-github-actions"
 		]
+	},
+	"settings": {
+		"git.ignoreLimitWarning": true,
+		"php.stubs": [
+			"*",
+			"wordpress"
+		]
 	}
 }

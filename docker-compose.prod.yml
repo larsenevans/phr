@@ -27,6 +27,7 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    command: ['mysqld', '--innodb_buffer_pool_size=512M', '--innodb_log_file_size=128M']
 
   redis:
     restart: always
@@ -52,6 +53,8 @@ services:
       SMTP_FROM_NAME: ${SMTP_FROM_NAME}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+    volumes:
+      - ./php/zz-docker.conf:/usr/local/etc/php-fpm.d/zz-docker.conf:ro
     deploy:
       resources:
         limits:

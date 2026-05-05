@@ -157,7 +157,7 @@ class Minify_ScssCssSource extends Minify_Source
 
         $v = Version::VERSION;
         $ts = date('r', $start);
-        $css = "/* compiled by scssphp $v on $ts (${elapsed}s) */\n\n" . $css;
+        $css = "/* compiled by scssphp $v on $ts ({$elapsed}s) */\n\n" . $css;
 
         $imports = $scss->getParsedFiles();
 
